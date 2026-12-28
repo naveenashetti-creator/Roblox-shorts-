@@ -1,162 +1,126 @@
-name: Render 3D Short
+name: Render Sankranthi Kite 3D Short (2 Min)
 
 on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "Render mode (Storyboard = fast 14 previews, FullVideo = full 1080x1920 MP4)"
+        description: "Run Storyboard first, verify grid, then run FullVideo"
         required: true
-        default: "Storyboard"
         type: choice
+        default: FullVideo
         options:
           - Storyboard
           - FullVideo
 
 jobs:
   storyboard:
-    if: github.event.inputs.mode == 'Storyboard'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    if: ${{ github.event.inputs.mode == 'Storyboard' }}
+    runs-on: ubuntu-24.04
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Unzip uploaded project
+      - uses: actions/checkout@v4
+      - name: Auto-unzip uploaded ZIP
         run: |
-          ZIP_FILE=$(ls *.zip 2>/dev/null | head -n 1 || true)
-          if [ -n "$ZIP_FILE" ]; then
-            echo "Unzipping $ZIP_FILE..."
-            unzip -o "$ZIP_FILE" -d work
-          else
-            mkdir -p work
-            cp -r . work/
+          if [ ! -f package.json ]; then
+            ZIP_FILE=$(ls -t sankranthi*.zip *.zip 2>/dev/null | head -n 1 || true)
+            [ -n "$ZIP_FILE" ] && unzip -o "$ZIP_FILE" -d .
           fi
-
-      - name: Setup Node.js 20
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: "20"
-
-      - name: Install FFmpeg & Chromium libs
+      - name: Install Telugu fonts & ffmpeg
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 || \
-          sudo apt-get install -y -qq ffmpeg libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2
-
-      - name: Install project dependencies
-        working-directory: work
-        run: npm install --no-audit --no-fund
-
-      - name: Render 14 storyboard preview frames
-        working-directory: work
-        run: node scripts/render.mjs --mode=storyboard --out=storyboard
-
-      - name: Upload Storyboard Preview Artifact
-        uses: actions/upload-artifact@v4
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-lohit-telu fonts-noto-core
+          fc-cache -f
+      - name: Install dependencies & ensure browser
+        run: |
+          npm install
+          npx remotion browser ensure
+      - name: Render 14-frame Storyboard contact sheet
+        run: node scripts/render-storyboard.mjs
+      - uses: actions/upload-artifact@v4
         with:
-          name: storyboard-preview
-          path: work/storyboard/
-          retention-days: 7
+          name: sankranthi-kite-storyboard
+          path: storyboard/
 
   render_chunks:
-    if: github.event.inputs.mode == 'FullVideo'
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
+    if: ${{ github.event.inputs.mode == 'FullVideo' }}
+    runs-on: ubuntu-24.04
     strategy:
+      max-parallel: 5
       fail-fast: false
-      max-parallel: 3
       matrix:
         include:
           - chunk: 0
-            start: 0
-            end: 718
+            frames: "0-771"
           - chunk: 1
-            start: 719
-            end: 1436
+            frames: "772-1543"
           - chunk: 2
-            start: 1437
-            end: 2154
+            frames: "1544-2315"
+          - chunk: 3
+            frames: "2316-3087"
+          - chunk: 4
+            frames: "3088-3858"
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Unzip uploaded project
+      - uses: actions/checkout@v4
+      - name: Auto-unzip uploaded ZIP
         run: |
-          ZIP_FILE=$(ls *.zip 2>/dev/null | head -n 1 || true)
-          if [ -n "$ZIP_FILE" ]; then
-            echo "Unzipping $ZIP_FILE..."
-            unzip -o "$ZIP_FILE" -d work
-          else
-            mkdir -p work
-            cp -r . work/
+          if [ ! -f package.json ]; then
+            ZIP_FILE=$(ls -t sankranthi*.zip *.zip 2>/dev/null | head -n 1 || true)
+            [ -n "$ZIP_FILE" ] && unzip -o "$ZIP_FILE" -d .
           fi
-
-      - name: Setup Node.js 20
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: "20"
-
-      - name: Install FFmpeg & Chromium libs
+      - name: Install Telugu fonts & ffmpeg
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 || \
-          sudo apt-get install -y -qq ffmpeg libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2
-
-      - name: Install project dependencies
-        working-directory: work
-        run: npm install --no-audit --no-fund
-
-      - name: Render chunk ${{ matrix.chunk }} (${{ matrix.start }}-${{ matrix.end }})
-        working-directory: work
-        run: node scripts/render.mjs --mode=chunk --start=${{ matrix.start }} --end=${{ matrix.end }} --out=frames
-
-      - name: Upload chunk frames
-        uses: actions/upload-artifact@v4
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-lohit-telu fonts-noto-core
+          fc-cache -f
+      - name: Install dependencies & ensure browser
+        run: |
+          npm install
+          npx remotion browser ensure
+      - name: Render chunk ${{ matrix.chunk }} (${{ matrix.frames }})
+        run: |
+          mkdir -p chunks
+          npx remotion render src/index.ts SankranthiKiteShort chunks/chunk_${{ matrix.chunk }}.mp4 \
+            --frames=${{ matrix.frames }} \
+            --gl=swangle \
+            --concurrency=1 \
+            --crf=18 \
+            --timeout=120000
+      - uses: actions/upload-artifact@v4
         with:
-          name: frames-chunk-${{ matrix.chunk }}
-          path: work/frames/
-          retention-days: 3
+          name: sankranthi-chunk-${{ matrix.chunk }}
+          path: chunks/chunk_${{ matrix.chunk }}.mp4
 
-  stitch:
-    if: github.event.inputs.mode == 'FullVideo'
+  stitch_video:
+    if: ${{ github.event.inputs.mode == 'FullVideo' }}
     needs: render_chunks
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+    runs-on: ubuntu-24.04
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Unzip uploaded project
+      - uses: actions/checkout@v4
+      - name: Auto-unzip uploaded ZIP
         run: |
-          ZIP_FILE=$(ls *.zip 2>/dev/null | head -n 1 || true)
-          if [ -n "$ZIP_FILE" ]; then
-            unzip -o "$ZIP_FILE" -d work
-          else
-            mkdir -p work
-            cp -r . work/
+          if [ ! -f package.json ]; then
+            ZIP_FILE=$(ls -t sankranthi*.zip *.zip 2>/dev/null | head -n 1 || true)
+            [ -n "$ZIP_FILE" ] && unzip -o "$ZIP_FILE" -d .
           fi
-
-      - name: Install FFmpeg
+      - name: Install ffmpeg
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg
-
-      - name: Download all rendered frame chunks
-        uses: actions/download-artifact@v4
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+      - uses: actions/download-artifact@v4
         with:
-          pattern: frames-chunk-*
-          path: work/frames
+          pattern: sankranthi-chunk-*
+          path: chunks
           merge-multiple: true
-
-      - name: Stitch final 1080x1920 MP4 with audio & subtitles
-        working-directory: work
+      - name: Concatenate chunks into final MP4
         run: |
           chmod +x scripts/stitch.sh
-          bash scripts/stitch.sh frames assets/audio.mp3 output/midnight_lift_3d_short.mp4
-
-      - name: Upload Final MP4 Artifact
-        uses: actions/upload-artifact@v4
+          ./scripts/stitch.sh chunks output/sankranthi_kite_3d_short.mp4
+      - uses: actions/upload-artifact@v4
         with:
-          name: midnight-lift-3d-short-mp4
-          path: work/output/midnight_lift_3d_short.mp4
-          retention-days: 14
+          name: sankranthi-kite-3d-short-mp4
+          path: output/sankranthi_kite_3d_short.mp4
